@@ -70,8 +70,8 @@ const information = {
 
             <h3>🌐 5. Important University Links</h3>
             <ul>
-                <li><a href="https://kscms.ks.ac.kr/eng/Main.do" target="_blank" rel="noopener noreferrer">Kyungsung University Website</a></li>
-                <li><a href="https://ks.ac.kr/haksa/Main.do" target="_blank" rel="noopener noreferrer">Academic Information</a></li>
+                <li><a href="https://kscms.ks.ac.kr/kor/Main.do" target="_blank" rel="noopener noreferrer">Kyungsung University Website</a></li>
+                <li><a href="https://kscms.ks.ac.kr/kor/Main.do" target="_blank" rel="noopener noreferrer">Academic Information</a></li>
             </ul>
 
         </div>
@@ -712,7 +712,7 @@ async function logout() {
 // CLOSE INFORMATION MODAL
 // ========================================
 
-window.addEventListener("click", function(event) {
+window.addEventListener("click", function (event) {
 
     const infoModal = document.getElementById("info-modal");
 
@@ -727,7 +727,7 @@ window.addEventListener("click", function(event) {
 // PAGE INITIALIZATION
 // ========================================
 
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", function () {
 
     console.log("International Student Hub loaded successfully.");
 
