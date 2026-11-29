@@ -46,7 +46,7 @@ const information = {
 
             <h3>📚 2. Course Information</h3>
             <p>Access student portal services for academic information, course registration and student records.</p>
-            <a href="https://kscms.ks.ac.kr/kor/CMS/MemberMgr/login.do?mCode=MN002" target="_blank" rel="noopener noreferrer">
+            <a href="https://kscms.ks.ac.kr/sportaleng/Main.do" target="_blank" rel="noopener noreferrer">
                 Visit Student Portal →
             </a>
 
