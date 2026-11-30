@@ -34,9 +34,51 @@ if (!process.env.SESSION_SECRET) {
     process.exit(1);
 }
 
-const ai = new GoogleGenAI({
+// ========================================
+// GEMINI INITIALIZATION
+// ========================================
+
+const genAI = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY
 });
+
+const GEMINI_MODEL = "gemini-3.1-flash-lite";
+
+const SYSTEM_INSTRUCTION = `
+You are the International Student Hub AI Assistant.
+
+Help international students studying and living in South Korea.
+
+Give simple, clear and practical answers.
+
+Use friendly and understandable language.
+
+You can help with:
+- University
+- Classes
+- Professors
+- Part-time work
+- Housing
+- Restaurants
+- Hospitals
+- Banks
+- Transportation
+- Korean language
+- Everyday life in Korea
+
+When explaining Korean phrases, provide:
+- Korean expression
+- English meaning
+- Pronunciation when useful
+
+Do not pretend to be an official university,
+government, hospital, bank, or immigration representative.
+
+For important rules, laws, visa matters, or official
+information, tell students to check the appropriate official source.
+
+Keep answers organized and avoid unnecessary complexity.
+`;
 
 // ========================================
 // MIDDLEWARE
@@ -93,6 +135,7 @@ const studentSchema = new mongoose.Schema({
         type: String,
         required: true
     }
+
 }, {
     timestamps: true
 });
@@ -104,6 +147,7 @@ const Student = mongoose.model("Student", studentSchema);
 // ========================================
 
 function requireAuth(req, res, next) {
+
     if (!req.session.studentId) {
         return res.redirect("/auth.html");
     }
@@ -117,6 +161,7 @@ function requireAuth(req, res, next) {
 
 // Starting page
 app.get("/", (req, res) => {
+
     if (req.session.studentId) {
         return res.redirect("/app.html");
     }
@@ -126,6 +171,7 @@ app.get("/", (req, res) => {
 
 // Login page
 app.get("/auth.html", (req, res) => {
+
     if (req.session.studentId) {
         return res.redirect("/app.html");
     }
@@ -148,7 +194,9 @@ app.use(express.static(__dirname, {
 // ========================================
 
 app.post("/api/auth/register", async (req, res) => {
+
     try {
+
         const { name, email, university, password } = req.body;
 
         if (!name || !email || !university || !password) {
@@ -197,7 +245,7 @@ app.post("/api/auth/register", async (req, res) => {
 
         const passwordHash = await bcrypt.hash(password, 12);
 
-        const student = await Student.create({
+        await Student.create({
             name: cleanName,
             email: cleanEmail,
             university,
@@ -209,6 +257,7 @@ app.post("/api/auth/register", async (req, res) => {
         });
 
     } catch (error) {
+
         console.error("Registration error:", error);
 
         if (error.code === 11000) {
@@ -228,7 +277,9 @@ app.post("/api/auth/register", async (req, res) => {
 // ========================================
 
 app.post("/api/auth/login", async (req, res) => {
+
     try {
+
         const { email, password } = req.body;
 
         if (!email || !password) {
@@ -259,7 +310,9 @@ app.post("/api/auth/login", async (req, res) => {
         }
 
         req.session.regenerate((error) => {
+
             if (error) {
+
                 console.error("Session error:", error);
 
                 return res.status(500).json({
@@ -270,7 +323,9 @@ app.post("/api/auth/login", async (req, res) => {
             req.session.studentId = student._id.toString();
 
             req.session.save((saveError) => {
+
                 if (saveError) {
+
                     console.error("Session save error:", saveError);
 
                     return res.status(500).json({
@@ -290,6 +345,7 @@ app.post("/api/auth/login", async (req, res) => {
         });
 
     } catch (error) {
+
         console.error("Login error:", error);
 
         res.status(500).json({
@@ -297,12 +353,15 @@ app.post("/api/auth/login", async (req, res) => {
         });
     }
 });
-//GET LOGGED IN STUDENT INFORMATION
+
+// ========================================
+// GET LOGGED-IN STUDENT INFORMATION
+// ========================================
 
 app.get("/api/auth/me", async (req, res) => {
+
     try {
 
-        // Check whether a student is logged in
         if (!req.session.studentId) {
             return res.status(401).json({
                 error: "Not logged in."
@@ -333,17 +392,17 @@ app.get("/api/auth/me", async (req, res) => {
         return res.status(500).json({
             error: "Could not load student information."
         });
-
     }
 });
-
 
 // ========================================
 // LOGOUT
 // ========================================
 
 app.post("/api/auth/logout", (req, res) => {
+
     req.session.destroy((error) => {
+
         if (error) {
             return res.status(500).json({
                 error: "Logout failed."
@@ -363,12 +422,56 @@ app.post("/api/auth/logout", (req, res) => {
 });
 
 // ========================================
+// GEMINI RETRY FUNCTION
+// ========================================
+
+async function generateGeminiResponse(question) {
+
+    const maxAttempts = 3;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+
+        try {
+
+            return await genAI.models.generateContent({
+
+                model: GEMINI_MODEL,
+
+                contents: question,
+
+                config: {
+                    systemInstruction: SYSTEM_INSTRUCTION
+                }
+            });
+
+        } catch (error) {
+
+            if (error.status !== 503 || attempt === maxAttempts - 1) {
+                throw error;
+            }
+
+            console.log(
+                `Gemini is busy. Retrying (${attempt + 1}/${maxAttempts})...`
+            );
+
+            await new Promise(resolve =>
+                setTimeout(resolve, 1000 * Math.pow(2, attempt))
+            );
+        }
+    }
+}
+
+// ========================================
 // GEMINI AI ASSISTANT
 // ========================================
 
 app.post("/api/chat", requireAuth, async (req, res) => {
+
+    console.log("Gemini AI chat route called.");
+
     try {
-        const question = req.body.question;
+
+        const question = req.body?.question;
 
         if (
             !question ||
@@ -386,53 +489,31 @@ app.post("/api/chat", requireAuth, async (req, res) => {
             });
         }
 
-        const response = await ai.models.generateContent({
-            model: "gemini-3.8-flash",
-            contents: `
-You are the International Student Hub AI Assistant.
+        // Call Gemini using the retry function
+        const response = await generateGeminiResponse(
+            question.trim()
+        );
 
-Help international students studying and living in South Korea.
+        const answer = response.text;
 
-Give simple, clear and practical answers.
-
-You can help with:
-- University
-- Classes
-- Professors
-- Part-time work
-- Housing
-- Restaurants
-- Hospitals
-- Banks
-- Transportation
-- Korean language
-- Everyday life in Korea
-
-Do not pretend to be an official university,
-government, hospital, bank, or immigration representative.
-
-For important rules, laws, visa matters, or official
-information, tell students to check the appropriate
-official source.
-
-Student's question:
-${question.trim()}
-`
-        });
-
-        if (!response || !response.text) {
+        if (!answer || !answer.trim()) {
             throw new Error("Gemini returned an empty response.");
         }
 
         res.json({
-            answer: response.text
+            answer: answer.trim()
         });
 
     } catch (error) {
+
         console.error("Gemini error:", error);
 
-        res.status(500).json({
-            error: "Sorry, the AI Assistant could not respond. Please try again."
+        const statusCode = error.status === 503 ? 503 : 500;
+
+        res.status(statusCode).json({
+            error: statusCode === 503
+                ? "Gemini is currently busy. Please try again shortly."
+                : "Sorry, the AI Assistant could not respond. Please try again."
         });
     }
 });
@@ -442,18 +523,22 @@ ${question.trim()}
 // ========================================
 
 async function startServer() {
+
     try {
+
         await mongoose.connect(process.env.MONGODB_URI);
 
         console.log("MongoDB connected successfully!");
 
         app.listen(PORT, "0.0.0.0", () => {
+
             console.log(
                 `International Student Hub running at http://localhost:${PORT}`
             );
         });
 
     } catch (error) {
+
         console.error("Server startup failed:", error);
         process.exit(1);
     }
